@@ -1,0 +1,111 @@
+# Frontend Tasks (based on doctor-backend API)
+
+## ✅ What the backend exposes (API surface)
+
+### Auth
+- **POST /api/auth/register**
+  - Body (JSON):
+    - `name` (string)
+    - `email` (string)
+    - `age` (number)
+    - `contactNumber` (string)
+    - `password` (string)
+    - `address` (string)
+    - `role` ("patient" | "doctor")
+    - For doctors only: `specialization` (string), `experience` (number)
+  - Response: `{ message: "Patient/Doctor registered successfully" }`
+
+- **POST /api/auth/login**
+  - Body (JSON): `{ email, password, role }` (role = "patient" | "doctor" | "admin")
+  - Response: `{ message: "User logged in successfully", token }`
+  - This token is a JWT that contains `{ id, role }` and must be sent on protected requests.
+
+### Appointments
+> Protected routes (require `Authorization: Bearer <token>`)
+
+- **GET /api/appointments/:id** (patient/doctor/admin)
+- **POST /api/appointments** (patient/doctor/admin)
+  - Body (JSON): `{ patientId, doctorId, appointmentDate, appointmentTime, status? }`
+- **PUT /api/appointments/:id** (patient/doctor/admin)
+  - Body (JSON): partial fields to update (e.g. `{ status: "completed" }`)
+- **DELETE /api/appointments/:id** (admin only)
+
+> Note: `GET /api/appointments` is admin-only.
+
+### Doctors / Patients
+> Protected routes (require `Authorization: Bearer <token>`)
+
+- **GET /api/doctors/:id** (patient/doctor/admin)
+- **PUT /api/doctors/:id** (patient/doctor/admin)
+- **DELETE /api/doctors/:id** (admin only)
+- **GET /api/doctors** (admin only)
+
+- **GET /api/patients/:id** (patient/doctor/admin)
+- **PUT /api/patients/:id** (patient/doctor/admin)
+- **DELETE /api/patients/:id** (admin only)
+- **GET /api/patients** (admin only)
+
+---
+
+## 🧠 What you should build in the frontend
+
+### 1) API client + auth management
+- Create a `src/api` helper that wraps `fetch` (or `axios`) and automatically attaches the JWT token from `localStorage` to `Authorization: Bearer <token>`.
+- Store the logged-in token (and optionally decoded `id` + `role`) in `localStorage`.
+- Provide helper functions:
+  - `login({ email, password, role })`
+  - `registerPatient(...)` / `registerDoctor(...)`
+  - `logout()`
+  - `getCurrentUserId()` / `getCurrentUserRole()` by decoding the JWT (base64 decode `token.split('.')[1]`).
+
+### 2) Login / Register UI
+- Build a **Login** screen with fields: `email`, `password`, `role` (dropdown: patient/doctor/admin).
+- Build a **Register** screen (split by role):
+  - Patient: `name`, `email`, `age`, `contactNumber`, `password`, `address`, `role: "patient"`
+  - Doctor: same + `specialization`, `experience`, `role: "doctor"`
+- After successful login, save the token and redirect to the app dashboard.
+
+### 3) Patient workflow (minimum MVP)
+- **Create a new appointment**
+  - Use `POST /api/appointments` with body:
+    - `patientId`: your ID (from token)
+    - `doctorId`: chosen doctor ID (see next bullet)
+    - `appointmentDate`: ISO date string, e.g. `2026-03-20`
+    - `appointmentTime`: string like `09:00` or `14:30`
+  - Display the success message on screen.
+
+- **View/edit a single appointment** (requires an appointment ID)
+  - Use `GET /api/appointments/:id` and show the details.
+  - Optionally allow updates via `PUT /api/appointments/:id`.
+
+### 4) Doctor / patient details (needed for IDs)
+- The backend does **not** provide a public “list doctors” endpoint (it’s admin-only).
+- To let a patient select a doctor, you will need one of the following:
+  1. **Create an admin user** (in the DB) and log in as admin to call `GET /api/doctors`.
+  2. Or update the backend to allow `GET /api/doctors` for patients/doctors (recommended for proper UX).
+
+### 5) Admin workflow (optional but useful)
+- If you want to administer doctors/patients/appointments, create an admin user in Mongo and log in with role `admin`.
+- Use admin endpoints:
+  - `GET /api/doctors`, `GET /api/patients`, `GET /api/appointments`
+  - Create/edit/delete doctors/patients via the API.
+
+---
+
+## 🔧 Notes / Gotchas
+- Backend only returns a success message for create operations (e.g., creating an appointment does **not** return the new appointment’s `_id`).
+  - You may want to modify the backend to return the created document so the frontend can navigate directly to it.
+- JWT tokens expire in 1 hour (`expiresIn: "1h"`). Handle token expiration by redirecting to login.
+
+---
+
+## ✅ Next steps (suggested)
+1. Wire up auth + token storage in the frontend.
+2. Build a simple dashboard that can:
+   - Show “My profile” using `GET /api/patients/:id` or `GET /api/doctors/:id`.
+   - Allow booking an appointment (needs doctor id).
+3. Decide how to fetch a doctor list (admin-only endpoint vs backend change).
+
+---
+
+*Write updates here as you build (what you did, what’s missing, what to adjust in backend).*
